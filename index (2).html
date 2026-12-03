@@ -1,0 +1,891 @@
+<!DOCTYPE html>
+<html lang="et">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Üle Küla Parm</title>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    :root {
+      --bg: #121212;
+      --card: #1e1e1e;
+      --card-sub: #262626;
+      --border: #2e2e2e;
+      --accent: #ffb703;
+      --accent-text: #121212;
+      --green: #2a9d8f;
+      --red: #e76f51;
+    }
+    body.theme-beer {
+      --bg: #1a1408;
+      --card: #261d0c;
+      --card-sub: #332610;
+      --border: #4a3816;
+      --accent: #f4a261;
+    }
+    body.theme-vodka {
+      --bg: #0c141c;
+      --card: #142230;
+      --card-sub: #1c2f42;
+      --border: #28425c;
+      --accent: #4cc9f0;
+    }
+    body.theme-whiskey {
+      --bg: #170e0a;
+      --card: #241610;
+      --card-sub: #301d15;
+      --border: #472b1f;
+      --accent: #e07a5f;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; -webkit-tap-highlight-color: transparent; }
+    body { background: var(--bg); color: #fff; padding-bottom: 85px; transition: background 0.3s; }
+
+    .header { background: var(--card); padding: 14px 16px; border-bottom: 1px solid var(--border); position: sticky; top: 0; z-index: 20; display: flex; justify-content: space-between; align-items: center; }
+    .header-left h1 { color: var(--accent); font-size: 20px; letter-spacing: 0.5px; }
+    .header-left p { color: #aaa; font-size: 12px; margin-top: 2px; }
+    .cloud-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #666; margin-right: 5px; }
+    .cloud-dot.online { background: var(--green); box-shadow: 0 0 6px var(--green); }
+
+    .bell-btn { position: relative; background: var(--card-sub); border: 1px solid var(--border); color: #fff; width: 42px; height: 42px; border-radius: 12px; font-size: 19px; cursor: pointer; display: flex; align-items: center; justify-content: center; }
+    .bell-badge { position: absolute; top: -5px; right: -5px; background: var(--red); color: #fff; font-size: 11px; font-weight: 800; padding: 2px 6px; border-radius: 10px; }
+
+    .sponsor-bar { background: linear-gradient(90deg, rgba(255,183,3,0.16), rgba(42,157,143,0.16)); border-bottom: 1px solid var(--border); padding: 8px 14px; font-size: 12px; text-align: center; color: #ddd; }
+    .sponsor-bar strong { color: var(--accent); }
+
+    .container { max-width: 480px; margin: 0 auto; padding: 14px; }
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: 16px; padding: 18px; margin-bottom: 14px; }
+    .question { font-size: 23px; font-weight: 800; text-align: center; margin-bottom: 16px; line-height: 1.3; }
+
+    .stats-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 16px; }
+    .stat-box { background: var(--card-sub); border: 1px solid var(--border); border-radius: 12px; padding: 12px; text-align: center; }
+    .stat-box span { display: block; font-size: 11px; color: #aaa; margin-bottom: 3px; }
+    .stat-box strong { font-size: 20px; color: var(--accent); }
+
+    .bonus-pill { background: rgba(42, 157, 143, 0.18); border: 1px solid var(--green); color: #7ae5d5; padding: 10px 12px; border-radius: 12px; font-size: 13px; text-align: center; margin-bottom: 16px; }
+
+    .btn { width: 100%; padding: 15px; border: none; border-radius: 12px; font-size: 16px; font-weight: 700; cursor: pointer; margin-bottom: 10px; color: #fff; transition: transform 0.1s; }
+    .btn:active { transform: scale(0.98); }
+    .btn-yes { background: var(--green); }
+    .btn-no { background: var(--red); }
+    .btn-dark { background: var(--card-sub); border: 1px solid var(--border); }
+    .btn-gold { background: var(--accent); color: var(--accent-text); }
+    .sub { display: block; font-size: 12px; font-weight: 400; opacity: 0.9; margin-top: 2px; }
+
+    .reason-box { background: var(--card-sub); border-left: 4px solid var(--accent); padding: 16px; border-radius: 10px; font-size: 17px; font-style: italic; line-height: 1.5; margin: 14px 0; }
+
+    .drinks { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; margin: 12px 0 16px; }
+    .drink-btn { background: var(--card-sub); border: 2px solid transparent; border-radius: 12px; padding: 11px; color: #fff; text-align: left; cursor: pointer; position: relative; }
+    .drink-btn.active { border-color: var(--accent); background: rgba(255, 183, 3, 0.12); }
+    .drink-btn b { display: block; font-size: 14px; }
+    .drink-btn span { font-size: 11px; color: #aaa; }
+    .daily-tag { position: absolute; top: -7px; right: 6px; background: var(--accent); color: #121212; font-size: 10px; font-weight: 800; padding: 1px 6px; border-radius: 6px; }
+
+    .counter { display: flex; align-items: center; justify-content: center; gap: 22px; margin: 14px 0; }
+    .counter button { width: 46px; height: 46px; border-radius: 50%; border: none; background: #333; color: #fff; font-size: 24px; font-weight: bold; cursor: pointer; }
+    .counter span { font-size: 32px; font-weight: 800; color: var(--accent); min-width: 42px; text-align: center; }
+
+    .photo-upload-box { border: 1px dashed #555; border-radius: 12px; padding: 12px; text-align: center; margin-bottom: 14px; background: var(--card-sub); }
+    .photo-preview { width: 100%; max-height: 180px; object-fit: cover; border-radius: 10px; margin-top: 8px; }
+
+    .promill-preview { background: rgba(0,0,0,0.25); padding: 12px; border-radius: 10px; text-align: center; margin-bottom: 14px; font-size: 13px; color: #ccc; line-height: 1.5; }
+    .promill-preview b { color: var(--accent); font-size: 16px; }
+
+    /* JOOBEKONTROLLI MÄNG */
+    .game-area { position: relative; width: 100%; height: 220px; background: #141414; border: 2px solid var(--border); border-radius: 14px; overflow: hidden; touch-action: none; margin: 12px 0; user-select: none; }
+    .game-track { position: absolute; top: 0; bottom: 0; left: 50%; width: 74px; transform: translateX(-50%); background: rgba(255, 183, 3, 0.12); border-left: 2px dashed rgba(255, 183, 3, 0.45); border-right: 2px dashed rgba(255, 183, 3, 0.45); }
+    .game-puck { position: absolute; top: 50%; left: 50%; width: 44px; height: 44px; transform: translate(-50%, -50%); border-radius: 50%; background: var(--accent); color: #121212; font-weight: 900; display: flex; align-items: center; justify-content: center; font-size: 18px; box-shadow: 0 0 15px rgba(255,183,3,0.6); cursor: grab; }
+    .game-hud { display: flex; justify-content: space-between; font-size: 13px; color: #bbb; margin-bottom: 6px; }
+
+    /* EDETABEL */
+    .tabs { display: flex; gap: 8px; margin-bottom: 12px; }
+    .tab { flex: 1; padding: 9px; background: var(--card-sub); border: 1px solid var(--border); border-radius: 10px; color: #aaa; font-weight: 700; font-size: 13px; cursor: pointer; }
+    .tab.active { background: var(--accent); color: var(--accent-text); border-color: var(--accent); }
+
+    .row { display: flex; justify-content: space-between; align-items: center; background: var(--card-sub); padding: 11px 12px; border-radius: 12px; margin-bottom: 8px; gap: 10px; }
+    .row.me { border: 1px solid var(--accent); }
+    .rank { font-weight: 800; color: var(--accent); margin-right: 6px; font-size: 15px; }
+    .badge-king { background: var(--accent); color: #121212; font-size: 10px; font-weight: 800; padding: 2px 6px; border-radius: 6px; margin-left: 4px; }
+    .badge-hangover { background: rgba(42,157,143,0.25); color: #7ae5d5; font-size: 10px; font-weight: 700; padding: 2px 6px; border-radius: 6px; margin-left: 4px; }
+    .thumb { width: 42px; height: 42px; border-radius: 8px; object-fit: cover; border: 1px solid var(--border); cursor: pointer; flex-shrink: 0; }
+
+    .king-panel { background: linear-gradient(135deg, rgba(255,183,3,0.15), rgba(231,111,81,0.12)); border: 1px solid var(--accent); border-radius: 14px; padding: 14px; margin-bottom: 14px; }
+    .king-panel h3 { color: var(--accent); font-size: 15px; margin-bottom: 8px; }
+
+    label { display: block; font-size: 12px; color: #aaa; margin: 11px 0 4px; }
+    input, select { width: 100%; padding: 11px; border-radius: 10px; border: 1px solid var(--border); background: var(--card-sub); color: #fff; font-size: 15px; }
+
+    .nav { position: fixed; bottom: 0; left: 0; right: 0; background: var(--card); border-top: 1px solid var(--border); display: flex; padding: 8px 0 10px; z-index: 20; }
+    .nav button { flex: 1; background: none; border: none; color: #888; font-size: 11px; font-weight: 700; cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 3px; }
+    .nav button span.ico { font-size: 18px; }
+    .nav button.active { color: var(--accent); }
+
+    .toast { position: fixed; top: 70px; left: 50%; transform: translateX(-50%); background: #262012; border: 1px solid var(--accent); color: #fff; padding: 12px 16px; border-radius: 12px; font-size: 13px; max-width: 92%; width: 420px; z-index: 50; box-shadow: 0 8px 24px rgba(0,0,0,0.6); }
+    .modal { position: fixed; inset: 0; background: rgba(0,0,0,0.88); z-index: 60; display: flex; align-items: center; justify-content: center; padding: 16px; }
+    .modal img { max-width: 100%; max-height: 80vh; border-radius: 14px; border: 2px solid var(--accent); }
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+
+  <div class="header">
+    <div class="header-left">
+      <h1>🍺 ÜLE KÜLA PARM</h1>
+      <p><span id="cloud-dot" class="cloud-dot"></span><span id="header-village">Küla: Räpina</span></p>
+    </div>
+    <button class="bell-btn" onclick="showView('notifs')" title="Märguanded">
+      🔔
+      <span id="notif-badge" class="bell-badge hidden">0</span>
+    </button>
+  </div>
+
+  <div class="sponsor-bar" id="sponsor-bar">
+    🏆 Küla Päeva Jook: <strong>Õlu (0.5l)</strong> (+10% lisapunkti) • <em>Sponsor: Küla Pood</em>
+  </div>
+
+  <div id="toast" class="toast hidden"></div>
+
+  <div id="photo-modal" class="modal hidden" onclick="this.classList.add('hidden')">
+    <img id="modal-img" src="" alt="Joogi pilt" />
+  </div>
+
+  <div class="container">
+    <!-- AVALEHT -->
+    <div id="view-home" class="card">
+      <div class="question">Kas sa oled täna juba joonud alkoholi?</div>
+
+      <div class="stats-grid">
+        <div class="stat-box">
+          <span>Sinu promill</span>
+          <strong id="home-promill">~0.00 ‰</strong>
+        </div>
+        <div class="stat-box">
+          <span>Koht küla tabelis</span>
+          <strong id="home-rank">#-</strong>
+        </div>
+      </div>
+
+      <div id="hangover-banner" class="bonus-pill hidden">
+        🚑 <strong>Peaparanduse boonus aktiivne!</strong> Eile sai võetud – täna saad jookidelt <strong>+25% lisapunkti</strong>.
+      </div>
+
+      <div id="home-last-photo-wrap" class="hidden" style="text-align:center; margin-bottom:14px;">
+        <div style="font-size:12px; color:#aaa; margin-bottom:5px;">Sinu viimane jook:</div>
+        <img id="home-last-photo" src="" style="width:100%; max-height:160px; object-fit:cover; border-radius:12px; border:1px solid var(--border);" />
+      </div>
+
+      <button class="btn btn-yes" onclick="showView('add')">
+        JAH, OLEN! 🍻
+        <span class="sub">Lisa jook, tee pilt ja läbi joobekontroll</span>
+      </button>
+
+      <button class="btn btn-no" onclick="nextReason(); showView('reason')">
+        EI OLE VEEL 😇
+        <span class="sub">Anna mulle hea põhjus</span>
+      </button>
+    </div>
+
+    <!-- PÕHJUSED -->
+    <div id="view-reason" class="card hidden">
+      <h2 style="text-align:center; font-size:19px;">Miks täna peaks võtma:</h2>
+      <div id="reason-text" class="reason-box"></div>
+      <button class="btn btn-dark" onclick="nextReason()">🎲 Anna järgmine põhjus</button>
+      <button class="btn btn-yes" onclick="showView('add')">✅ Veensid ära, teen ühe!</button>
+      <button class="btn btn-dark" style="background:transparent; color:#888;" onclick="showView('home')">← Tagasi</button>
+    </div>
+
+    <!-- LISA JOOK -->
+    <div id="view-add" class="card hidden">
+      <h2 style="text-align:center; font-size:19px;">Mida ja kui palju?</h2>
+      <div class="drinks" id="drink-list"></div>
+
+      <div class="counter">
+        <button onclick="changeQty(-1)">-</button>
+        <span id="qty-val">1</span>
+        <button onclick="changeQty(1)">+</button>
+      </div>
+
+      <div class="photo-upload-box">
+        <label for="drink-photo-input" style="margin:0; cursor:pointer; color:var(--accent); font-weight:700; font-size:14px;">
+          📸 Tee joogist pilt või vali galeriist
+        </label>
+        <input id="drink-photo-input" type="file" accept="image/*" capture="environment" class="hidden" onchange="handlePhotoSelect(event)" />
+        <img id="drink-photo-preview" class="photo-preview hidden" src="" />
+      </div>
+
+      <div class="promill-preview" id="promill-preview"></div>
+
+      <button class="btn btn-gold" onclick="startDrinkCheck()">🎯 Edasi joobekontrolli</button>
+      <button class="btn btn-dark" style="background:transparent; color:#888;" onclick="showView('home')">← Katkesta</button>
+    </div>
+
+    <!-- JOOBEKONTROLLI OSAVUSMÄNG -->
+    <div id="view-game" class="card hidden">
+      <h2 style="text-align:center; font-size:19px; margin-bottom:6px;">🎯 Joobekontroll: Kõnni mööda joont</h2>
+      <p style="text-align:center; font-size:13px; color:#bbb; margin-bottom:10px;">
+        Hoia sõrme kollasel ringil ja püsi 5 sekundit rajal!
+      </p>
+
+      <div class="game-hud">
+        <span>Aeg: <b id="game-time">5.0</b>s</span>
+        <span>Kõikumine: <b id="game-wobble">Keskmine</b></span>
+        <span>Täpsus: <b id="game-acc">100%</b></span>
+      </div>
+
+      <div class="game-area" id="game-area">
+        <div class="game-track" id="game-track"></div>
+        <div class="game-puck" id="game-puck">🍺</div>
+      </div>
+
+      <div id="game-result-box" class="hidden" style="margin-top:12px;">
+        <div id="game-result-text" class="reason-box" style="font-style:normal; font-size:15px;"></div>
+        <button class="btn btn-gold" id="game-continue-btn" onclick="showView('board')">🏆 Vaata küla edetabelit</button>
+        <button class="btn btn-dark" onclick="initGame(pendingDrinkSave)">🔄 Proovi uuesti</button>
+      </div>
+    </div>
+
+    <!-- EDETABEL -->
+    <div id="view-board" class="card hidden">
+      <div id="king-panel" class="king-panel hidden">
+        <h3>👑 Sa oled Üle Küla Parm! (Esiparmu hüved)</h3>
+        <label style="margin-top:4px;">Vali tänane Küla Päeva Jook (+10% punkti kõigile):</label>
+        <select id="king-daily-drink" onchange="setDailyDrink(this.value)">
+          <option value="olu">Õlu (0.5l)</option>
+          <option value="kange">Kange (4cl pits)</option>
+          <option value="siider">Siider / Longero</option>
+          <option value="vein">Vein (15cl)</option>
+        </select>
+
+        <label>Vali äpi taustateema:</label>
+        <select id="king-theme" onchange="setTheme(this.value)">
+          <option value="default">Klassikaline tume</option>
+          <option value="beer">Kuldne õllevaht</option>
+          <option value="vodka">Jääkülm viin</option>
+          <option value="whiskey">Tammevaadi viski</option>
+        </select>
+      </div>
+
+      <h2 style="text-align:center; font-size:19px; margin-bottom:10px;">🏆 Edetabel</h2>
+      <div class="tabs">
+        <button class="tab active" id="tab-village" onclick="switchBoard('village')">Küla edetabel</button>
+        <button class="tab" id="tab-friends" onclick="switchBoard('friends')">Sõprade punt</button>
+      </div>
+      <div class="tabs">
+        <button class="tab active" id="tab-today" onclick="switchDay('today')">Täna</button>
+        <button class="tab" id="tab-yesterday" onclick="switchDay('yesterday')">Eile</button>
+      </div>
+      <div id="board-list"></div>
+    </div>
+
+    <!-- MÄRGUANDED -->
+    <div id="view-notifs" class="card hidden">
+      <h2 style="text-align:center; font-size:19px; margin-bottom:10px;">🔔 Märguanded & Nöökimised</h2>
+      <button class="btn btn-dark" onclick="simulateOvertake()">⚡ Testi: Sõber möödus promilliga!</button>
+      <div id="notif-list" style="margin-top:10px;"></div>
+    </div>
+
+    <!-- PROFIIL & SUPABASE -->
+    <div id="view-profile" class="card hidden">
+      <h2 style="text-align:center; font-size:19px;">⚙️ Sinu andmed</h2>
+      <label>Sinu nimi / hüüdnimi</label>
+      <input type="text" id="inp-name" onchange="saveProfile()" />
+
+      <label>Sinu küla</label>
+      <input type="text" id="inp-village" onchange="saveProfile()" />
+
+      <label>Kehakaal (kg) – promilli arvutamiseks</label>
+      <input type="number" id="inp-weight" onchange="saveProfile()" />
+
+      <label>Sugu</label>
+      <select id="inp-gender" onchange="saveProfile()">
+        <option value="0.68">Mees</option>
+        <option value="0.55">Naine</option>
+      </select>
+
+      <div style="margin-top:18px; padding-top:14px; border-top:1px solid var(--border);">
+        <h3 style="font-size:15px; color:var(--accent); margin-bottom:4px;">☁️ Pilveühendus (Supabase reaalajas)</h3>
+        <p style="font-size:12px; color:#999; margin-bottom:8px;">Pilveühendus on juba sisse ehitatud. Vajadusel saad võtmeid muuta:</p>
+
+        <label>Project URL</label>
+        <input type="text" id="inp-sb-url" placeholder="https://xyz.supabase.co" />
+
+        <label>Anon Public Key</label>
+        <input type="text" id="inp-sb-key" placeholder="eyJhbGciOi..." />
+
+        <button class="btn btn-yes" style="margin-top:10px;" onclick="connectSupabase()">🔗 Ühenda ja sünkrooni</button>
+      </div>
+
+      <button class="btn btn-dark" style="margin-top:14px; color:var(--red);" onclick="resetToday()">🗑️ Nulli tänased joogid</button>
+    </div>
+  </div>
+
+  <div class="nav">
+    <button id="nav-home" class="active" onclick="showView('home')"><span class="ico">🏠</span>Avaleht</button>
+    <button id="nav-game" onclick="initGame(false); showView('game')"><span class="ico">🎯</span>Joobekontroll</button>
+    <button id="nav-board" onclick="showView('board')"><span class="ico">🏆</span>Edetabel</button>
+    <button id="nav-profile" onclick="showView('profile')"><span class="ico">⚙️</span>Profiil</button>
+  </div>
+
+<script>
+  // Sinu Supabase projekti ühendusandmed on sisse ehitatud:
+  const DEFAULT_SUPABASE_URL = "https://yzcuagmkcijrtdugddtw.supabase.co";
+  const DEFAULT_SUPABASE_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Inl6Y3VhZ21rY2lqcnRkdWdkZHR3Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYzMDYwOTUsImV4cCI6MjExMTg4MjA5NX0.rOXOTJ8dQeIJ8yzUzo283KF3zdHiHBXpcXZFy2esRYM";
+
+  const REASONS = [
+    "Neljapäev on väike reede. Seda ei saa raisku lasta.",
+    "Õlu on 95% vesi – puhas hüdratsioon ja tervis!",
+    "Kuskil maailmas on kell juba 17:00. Austa ajavööndeid.",
+    "Üks pits teeb vere vedelaks ja jutu ladusaks.",
+    "Sinu maks on terve päeva puhanud. Ära lase tal laisaks muutuda.",
+    "Kui sa täna ei võta, kes siis homme küla peal lugusid räägib?",
+    "Väljas on täpselt selline ilm, et üks külm teha."
+  ];
+
+  const MOCKS = [
+    "Kas jäid juba magama? Vaata, sõber {name} pani sust promilliga mööda ({prom} ‰)!",
+    "Äratus, unekott! {name} rebis ette ({prom} ‰). Kas annadki tiitli käest?",
+    "Piinlik lugu – {name} möödus sinust ({prom} ‰) ja naerab juba poe taga!",
+    "Kuhu sa kadusid? {name} tõusis sinust ette ({prom} ‰). Aeg üks pits teha!"
+  ];
+
+  const DRINKS = [
+    { id: 'olu', name: 'Õlu (0.5l)', info: '5% • 20g alk.', grams: 20, pts: 20 },
+    { id: 'kange', name: 'Kange (4cl pits)', info: '40% • 12.8g alk.', grams: 12.8, pts: 15 },
+    { id: 'siider', name: 'Siider / Longero', info: '4.5% • 18g alk.', grams: 18, pts: 18 },
+    { id: 'vein', name: 'Vein (15cl)', info: '12% • 14.4g alk.', grams: 14.4, pts: 16 }
+  ];
+
+  let state = JSON.parse(localStorage.getItem('ukp_live_v2')) || {
+    name: 'Mina',
+    village: 'Räpina',
+    weight: 87,
+    gender: 0.68,
+    todayGrams: 0,
+    todayPoints: 0,
+    todayDrinks: 0,
+    lastDrink: '',
+    lastPhoto: '',
+    yesterdayGrams: 40,
+    yesterdayPoints: 40,
+    yesterdayDrinks: 2,
+    dailyDrink: 'olu',
+    theme: 'default',
+    sbUrl: DEFAULT_SUPABASE_URL,
+    sbKey: DEFAULT_SUPABASE_KEY,
+    friendMarekGrams: 40,
+    notifications: [
+      { text: "Kas jäid juba magama? Vaata, sõber Marek pani sust promilliga mööda!", time: "Äsja", unread: true }
+    ]
+  };
+
+  if (!state.sbUrl) state.sbUrl = DEFAULT_SUPABASE_URL;
+  if (!state.sbKey) state.sbKey = DEFAULT_SUPABASE_KEY;
+
+  let supabaseClient = null;
+  let cloudRows = [];
+  let selectedDrink = DRINKS[0];
+  let qty = 1;
+  let pendingPhotoDataUrl = "";
+  let pendingPhotoFile = null;
+  let pendingDrinkSave = false;
+  let boardType = 'village';
+  let dayType = 'today';
+
+  function saveState() {
+    localStorage.setItem('ukp_live_v2', JSON.stringify(state));
+    applyTheme();
+    updateHeader();
+  }
+
+  function applyTheme() {
+    document.body.className = state.theme && state.theme !== 'default' ? 'theme-' + state.theme : '';
+    const dd = DRINKS.find(d => d.id === state.dailyDrink) || DRINKS[0];
+    document.getElementById('sponsor-bar').innerHTML =
+      `🏆 Küla Päeva Jook: <strong>${dd.name}</strong> (+10% lisapunkti) • <em>Sponsor: Küla Pood</em>`;
+  }
+
+  function calcPromill(grams, w = state.weight, g = state.gender) {
+    if (!grams || grams <= 0) return '0.00';
+    return (grams / (w * g)).toFixed(2);
+  }
+
+  function hasHangoverBonus() {
+    return state.yesterdayDrinks > 0;
+  }
+
+  function getBoardData() {
+    const isToday = dayType === 'today';
+    const myGrams = isToday ? state.todayGrams : state.yesterdayGrams;
+    const myPoints = isToday ? state.todayPoints : state.yesterdayPoints;
+    const myDrinks = isToday ? state.todayDrinks : state.yesterdayDrinks;
+
+    let list = [];
+    if (cloudRows.length > 0 && isToday && boardType === 'village') {
+      list = cloudRows.map(r => ({
+        name: r.user_name,
+        grams: Number(r.grams) || 0,
+        points: Number(r.points) || Math.round(Number(r.grams) || 0),
+        drinks: r.drinks_count || 0,
+        sub: r.last_drink || '',
+        photo: r.photo_url || '',
+        hangover: !!r.hangover,
+        me: r.user_name.toLowerCase() === state.name.toLowerCase()
+      }));
+      if (!list.some(x => x.me)) {
+        list.push({
+          name: state.name, grams: myGrams, points: myPoints, drinks: myDrinks,
+          sub: state.lastDrink, photo: state.lastPhoto, hangover: hasHangoverBonus() && myDrinks > 0, me: true
+        });
+      }
+    } else {
+      list = boardType === 'village' ? [
+        { name: state.name, grams: myGrams, points: myPoints, drinks: myDrinks, sub: state.lastDrink, photo: isToday ? state.lastPhoto : '', hangover: hasHangoverBonus() && myDrinks > 0, me: true },
+        { name: 'Poetagune Peeter', grams: isToday ? 80 : 140, points: isToday ? 88 : 140, drinks: isToday ? 4 : 7, sub: 'Õlu (0.5l)', photo: '', hangover: true },
+        { name: 'Vana Kalamees', grams: isToday ? 60 : 120, points: isToday ? 60 : 120, drinks: isToday ? 3 : 6, sub: 'Õlu (0.5l)', photo: '', hangover: false },
+        { name: 'Naabri-Mati', grams: isToday ? 38.4 : 89.6, points: isToday ? 45 : 90, drinks: isToday ? 3 : 7, sub: 'Kange (4cl pits)', photo: '', hangover: false },
+        { name: 'Karsklane Jüri', grams: 0, points: 0, drinks: 0, sub: 'Kuival 💧', photo: '', hangover: false }
+      ] : [
+        { name: state.name, grams: myGrams, points: myPoints, drinks: myDrinks, sub: state.lastDrink, photo: isToday ? state.lastPhoto : '', hangover: hasHangoverBonus() && myDrinks > 0, me: true },
+        { name: 'Marek', grams: isToday ? state.friendMarekGrams : 100, points: isToday ? Math.round(state.friendMarekGrams * 1.1) : 100, drinks: isToday ? Math.max(2, Math.round(state.friendMarekGrams/20)) : 5, sub: 'Õlu (0.5l)', photo: '', hangover: false },
+        { name: 'Kristjan', grams: isToday ? 25.6 : 64, points: isToday ? 30 : 64, drinks: isToday ? 2 : 5, sub: 'Kange (4cl pits)', photo: '', hangover: false }
+      ];
+    }
+
+    list.sort((a, b) => b.points - a.points || b.grams - a.grams);
+    return list;
+  }
+
+  function updateHeader() {
+    document.getElementById('header-village').innerText = `Küla: ${state.village}`;
+    document.getElementById('home-promill').innerText = `~${calcPromill(state.todayGrams)} ‰`;
+
+    const savedBoard = boardType;
+    const savedDay = dayType;
+    boardType = 'village'; dayType = 'today';
+    const vList = getBoardData();
+    const myRank = vList.findIndex(x => x.me) + 1;
+    boardType = savedBoard; dayType = savedDay;
+
+    document.getElementById('home-rank').innerText = myRank > 0 ? `#${myRank}` : '#-';
+    document.getElementById('hangover-banner').classList.toggle('hidden', !hasHangoverBonus());
+
+    const pWrap = document.getElementById('home-last-photo-wrap');
+    if (state.lastPhoto) {
+      pWrap.classList.remove('hidden');
+      document.getElementById('home-last-photo').src = state.lastPhoto;
+    } else {
+      pWrap.classList.add('hidden');
+    }
+
+    const unreadCount = state.notifications.filter(n => n.unread).length;
+    const badge = document.getElementById('notif-badge');
+    if (unreadCount > 0) {
+      badge.classList.remove('hidden');
+      badge.innerText = unreadCount;
+    } else {
+      badge.classList.add('hidden');
+    }
+  }
+
+  function showToast(msg) {
+    const t = document.getElementById('toast');
+    t.innerText = msg;
+    t.classList.remove('hidden');
+    setTimeout(() => t.classList.add('hidden'), 5000);
+  }
+
+  function showView(v) {
+    ['home', 'reason', 'add', 'game', 'board', 'notifs', 'profile'].forEach(id => {
+      document.getElementById('view-' + id).classList.add('hidden');
+      const nb = document.getElementById('nav-' + id);
+      if (nb) nb.classList.remove('active');
+    });
+    document.getElementById('view-' + v).classList.remove('hidden');
+    const activeNav = document.getElementById('nav-' + v);
+    if (activeNav) activeNav.classList.add('active');
+
+    if (v === 'add') renderDrinks();
+    if (v === 'board') renderBoard();
+    if (v === 'notifs') renderNotifs();
+  }
+
+  function nextReason() {
+    const r = REASONS[Math.floor(Math.random() * REASONS.length)];
+    document.getElementById('reason-text').innerText = `“${r}”`;
+  }
+
+  function renderDrinks() {
+    const list = document.getElementById('drink-list');
+    list.innerHTML = '';
+    DRINKS.forEach(d => {
+      const isDaily = d.id === state.dailyDrink;
+      const btn = document.createElement('button');
+      btn.className = 'drink-btn' + (selectedDrink.id === d.id ? ' active' : '');
+      btn.innerHTML = `${isDaily ? '<span class="daily-tag">Päeva jook +10%</span>' : ''}<b>${d.name}</b><span>${d.info}</span>`;
+      btn.onclick = () => { selectedDrink = d; renderDrinks(); };
+      list.appendChild(btn);
+    });
+    updatePreview();
+  }
+
+  function changeQty(delta) {
+    qty = Math.max(1, qty + delta);
+    document.getElementById('qty-val').innerText = qty;
+    updatePreview();
+  }
+
+  function calcAddedPoints() {
+    let base = selectedDrink.pts * qty;
+    if (selectedDrink.id === state.dailyDrink) base *= 1.10;
+    if (hasHangoverBonus()) base *= 1.25;
+    return Math.round(base);
+  }
+
+  function updatePreview() {
+    const addedGrams = selectedDrink.grams * qty;
+    const totalGrams = state.todayGrams + addedGrams;
+    const pts = calcAddedPoints();
+    document.getElementById('promill-preview').innerHTML =
+      `Lisandub <b>${addedGrams.toFixed(1)} g</b> alkoholi (+<b>${pts} p</b>).<br>` +
+      `Uus hinnanguline promill: <b>~${calcPromill(totalGrams)} ‰</b>`;
+  }
+
+  function handlePhotoSelect(e) {
+    const file = e.target.files[0];
+    if (!file) return;
+    pendingPhotoFile = file;
+    const reader = new FileReader();
+    reader.onload = ev => {
+      pendingPhotoDataUrl = ev.target.result;
+      const img = document.getElementById('drink-photo-preview');
+      img.src = pendingPhotoDataUrl;
+      img.classList.remove('hidden');
+    };
+    reader.readAsDataURL(file);
+  }
+
+  function startDrinkCheck() {
+    pendingDrinkSave = true;
+    initGame(true);
+    showView('game');
+  }
+
+  // JOOBEKONTROLLI OSAVUSMÄNG
+  let gameTimer = null;
+  let gameAnim = null;
+
+  function initGame(fromDrinkFlow) {
+    clearInterval(gameTimer);
+    cancelAnimationFrame(gameAnim);
+    document.getElementById('game-result-box').classList.add('hidden');
+
+    const area = document.getElementById('game-area');
+    const puck = document.getElementById('game-puck');
+    const track = document.getElementById('game-track');
+
+    let puckX = area.clientWidth / 2 || 160;
+    let trackX = puckX;
+    let t = 0;
+    let timeLeft = 5.0;
+    let totalSamples = 0;
+    let onTrackSamples = 0;
+    let dragging = false;
+
+    const currentGrams = state.todayGrams + (fromDrinkFlow ? selectedDrink.grams * qty : 0);
+    const wobbleAmp = Math.min(75, 18 + currentGrams * 0.65);
+    document.getElementById('game-wobble').innerText = wobbleAmp > 50 ? 'Tugev' : (wobbleAmp > 30 ? 'Keskmine' : 'Kerge');
+
+    puck.style.left = puckX + 'px';
+    track.style.left = trackX + 'px';
+
+    const onMove = (clientX) => {
+      if (!dragging) return;
+      const rect = area.getBoundingClientRect();
+      puckX = Math.max(24, Math.min(rect.width - 24, clientX - rect.left));
+      puck.style.left = puckX + 'px';
+    };
+
+    area.onpointerdown = (e) => { dragging = true; onMove(e.clientX); };
+    window.onpointermove = (e) => onMove(e.clientX);
+    window.onpointerup = () => { dragging = false; };
+
+    function loop() {
+      t += 0.045;
+      const center = (area.clientWidth || 320) / 2;
+      trackX = center + Math.sin(t) * wobbleAmp + Math.cos(t * 1.7) * (wobbleAmp * 0.35);
+      track.style.left = trackX + 'px';
+
+      totalSamples++;
+      if (Math.abs(puckX - trackX) <= 34) onTrackSamples++;
+      const acc = Math.round((onTrackSamples / totalSamples) * 100);
+      document.getElementById('game-acc').innerText = acc + '%';
+      gameAnim = requestAnimationFrame(loop);
+    }
+    loop();
+
+    gameTimer = setInterval(() => {
+      timeLeft = Math.max(0, timeLeft - 0.1);
+      document.getElementById('game-time').innerText = timeLeft.toFixed(1);
+      if (timeLeft <= 0) {
+        clearInterval(gameTimer);
+        cancelAnimationFrame(gameAnim);
+        finishGame(Math.round((onTrackSamples / totalSamples) * 100), fromDrinkFlow);
+      }
+    }, 100);
+  }
+
+  async function finishGame(acc, fromDrinkFlow) {
+    const resBox = document.getElementById('game-result-box');
+    const resText = document.getElementById('game-result-text');
+    resBox.classList.remove('hidden');
+
+    if (acc >= 96) {
+      resText.innerHTML = `🚫 <strong>Täpsus ${acc}% – liiga sirge joon!</strong><br>Sa oled ju täiesti kaine! Sohki teha ei saa – punkte ega promilli kirja ei lähe.`;
+      pendingDrinkSave = false;
+      return;
+    }
+
+    let mult = 1;
+    let msg = `✅ <strong>Täpsus ${acc}% – õige parm!</strong><br>Kerge vibra on sees, aga jalg veel kannab.`;
+    if (acc < 45) {
+      mult = 0.5;
+      msg = `😵 <strong>Täpsus ${acc}% – täiesti joonest väljas!</strong><br>Võta klaas vett vahele – kirja läheb pool punktidest.`;
+    }
+
+    if (fromDrinkFlow) {
+      const addedGrams = selectedDrink.grams * qty;
+      const addedPts = Math.round(calcAddedPoints() * mult);
+      state.todayGrams += addedGrams;
+      state.todayPoints += addedPts;
+      state.todayDrinks += qty;
+      state.lastDrink = selectedDrink.name;
+      if (pendingPhotoDataUrl) state.lastPhoto = pendingPhotoDataUrl;
+
+      qty = 1;
+      document.getElementById('qty-val').innerText = 1;
+      document.getElementById('drink-photo-preview').classList.add('hidden');
+      pendingDrinkSave = false;
+      saveState();
+      await syncToSupabase();
+      pendingPhotoDataUrl = "";
+      pendingPhotoFile = null;
+      msg += `<br><br>Lisatud: <strong>+${addedPts} punkti</strong>!`;
+    }
+    resText.innerHTML = msg;
+  }
+
+  function switchBoard(t) {
+    boardType = t;
+    document.getElementById('tab-village').classList.toggle('active', t === 'village');
+    document.getElementById('tab-friends').classList.toggle('active', t === 'friends');
+    renderBoard();
+  }
+
+  function switchDay(d) {
+    dayType = d;
+    document.getElementById('tab-today').classList.toggle('active', d === 'today');
+    document.getElementById('tab-yesterday').classList.toggle('active', d === 'yesterday');
+    renderBoard();
+  }
+
+  function renderBoard() {
+    const list = getBoardData();
+    const isKing = boardType === 'village' && dayType === 'today' && list.length > 0 && list[0].me && list[0].points > 0;
+    document.getElementById('king-panel').classList.toggle('hidden', !isKing);
+
+    const container = document.getElementById('board-list');
+    container.innerHTML = '';
+    list.forEach((p, idx) => {
+      const prom = calcPromill(p.grams, 85, 0.68);
+      const badge = (idx === 0 && p.points > 0 && boardType === 'village') ? '<span class="badge-king">👑 Üle Küla Parm</span>' : '';
+      const hoBadge = p.hangover ? '<span class="badge-hangover">🚑 Peaparandus</span>' : '';
+      const photoHtml = p.photo ? `<img class="thumb" src="${p.photo}" onclick="openPhoto('${p.photo}')" />` : '';
+
+      const row = document.createElement('div');
+      row.className = 'row' + (p.me ? ' me' : '');
+      row.innerHTML = `
+        <div style="flex:1;">
+          <span class="rank">#${idx + 1}</span>
+          <strong>${p.name}</strong>${badge}${hoBadge}
+          <div style="font-size:12px; color:#999; margin-left:24px;">
+            ${p.drinks > 0 ? `${p.drinks} jooki • ${p.sub || ''} • ${p.points} p` : 'Kuival 💧'}
+          </div>
+        </div>
+        ${photoHtml}
+        <div style="text-align:right; min-width:65px;">
+          <strong style="color:${p.grams > 0 ? 'var(--green)' : '#777'}">${p.grams > 0 ? '~' + prom + ' ‰' : '0.00 ‰'}</strong>
+        </div>
+      `;
+      container.appendChild(row);
+    });
+  }
+
+  function openPhoto(src) {
+    document.getElementById('modal-img').src = src;
+    document.getElementById('photo-modal').classList.remove('hidden');
+  }
+
+  function setDailyDrink(val) {
+    state.dailyDrink = val;
+    saveState();
+    showToast("👑 Esiparm muutis Küla Päeva Jooki!");
+  }
+
+  function setTheme(val) {
+    state.theme = val;
+    saveState();
+  }
+
+  function simulateOvertake() {
+    state.friendMarekGrams = Math.max(state.todayGrams + 20, state.friendMarekGrams + 20);
+    const prom = calcPromill(state.friendMarekGrams, 85, 0.68);
+    const tpl = MOCKS[Math.floor(Math.random() * MOCKS.length)];
+    const msg = tpl.replace('{name}', 'Marek').replace('{prom}', prom);
+
+    state.notifications.unshift({ text: msg, time: new Date().toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'}), unread: true });
+    saveState();
+    renderNotifs();
+    showToast("🔔 " + msg);
+  }
+
+  function renderNotifs() {
+    const list = document.getElementById('notif-list');
+    list.innerHTML = '';
+    state.notifications.forEach(n => {
+      n.unread = false;
+      const div = document.createElement('div');
+      div.className = 'reason-box';
+      div.style.fontStyle = 'normal';
+      div.style.fontSize = '14px';
+      div.innerHTML = `<div>${n.text}</div><div style="font-size:11px; color:#888; margin-top:4px;">${n.time}</div>`;
+      list.appendChild(div);
+    });
+    saveState();
+  }
+
+  // SUPABASE PILVEÜHENDUS
+  async function connectSupabase() {
+    const url = document.getElementById('inp-sb-url').value.trim();
+    const key = document.getElementById('inp-sb-key').value.trim();
+    if (!url || !key) {
+      showToast("⚠️ Sisesta nii Project URL kui ka Anon Public Key!");
+      return;
+    }
+    state.sbUrl = url;
+    state.sbKey = key;
+    saveState();
+    await initSupabase();
+    showToast("✅ Pilveühendus uuendatud!");
+  }
+
+  async function initSupabase() {
+    if (!state.sbUrl || !state.sbKey || !window.supabase) return;
+    try {
+      supabaseClient = window.supabase.createClient(state.sbUrl, state.sbKey);
+      document.getElementById('cloud-dot').classList.add('online');
+      await fetchCloudBoard();
+
+      supabaseClient.channel('live-drinks-channel')
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'drinks_log' }, async (payload) => {
+          const oldMyGrams = state.todayGrams;
+          await fetchCloudBoard();
+          if (payload.new && payload.new.user_name && payload.new.user_name.toLowerCase() !== state.name.toLowerCase()) {
+            const otherGrams = Number(payload.new.grams) || 0;
+            if (otherGrams > oldMyGrams && payload.new.village === state.village) {
+              const prom = calcPromill(otherGrams, 85, 0.68);
+              const tpl = MOCKS[Math.floor(Math.random() * MOCKS.length)];
+              const msg = tpl.replace('{name}', payload.new.user_name).replace('{prom}', prom);
+              state.notifications.unshift({ text: msg, time: 'Praegu', unread: true });
+              saveState();
+              showToast("🔔 " + msg);
+            }
+          }
+        })
+        .subscribe();
+    } catch (e) {
+      console.error(e);
+    }
+  }
+
+  async function fetchCloudBoard() {
+    if (!supabaseClient) return;
+    const { data, error } = await supabaseClient
+      .from('drinks_log')
+      .select('*')
+      .eq('village', state.village)
+      .order('grams', { ascending: false });
+    if (!error && data) {
+      cloudRows = data;
+      updateHeader();
+      if (!document.getElementById('view-board').classList.contains('hidden')) renderBoard();
+    }
+  }
+
+  async function syncToSupabase() {
+    if (!supabaseClient) return;
+    let uploadedUrl = state.lastPhoto;
+
+    if (pendingPhotoFile) {
+      try {
+        const fileName = `${Date.now()}_${state.name.replace(/[^a-z0-9]/gi, '_')}.jpg`;
+        const { error: upErr } = await supabaseClient.storage.from('drink-photos').upload(fileName, pendingPhotoFile, { upsert: true });
+        if (!upErr) {
+          const { data: pub } = supabaseClient.storage.from('drink-photos').getPublicUrl(fileName);
+          if (pub && pub.publicUrl) {
+            uploadedUrl = pub.publicUrl;
+            state.lastPhoto = uploadedUrl;
+            saveState();
+          }
+        }
+      } catch (e) { console.error(e); }
+    }
+
+    await supabaseClient.from('drinks_log').upsert({
+      user_name: state.name,
+      village: state.village,
+      grams: state.todayGrams,
+      drinks_count: state.todayDrinks,
+      last_drink: state.lastDrink,
+      photo_url: uploadedUrl,
+      updated_at: new Date().toISOString()
+    }, { onConflict: 'user_name' });
+
+    await fetchCloudBoard();
+  }
+
+  function saveProfile() {
+    state.name = document.getElementById('inp-name').value || 'Mina';
+    state.village = document.getElementById('inp-village').value || 'Räpina';
+    state.weight = Number(document.getElementById('inp-weight').value) || 85;
+    state.gender = Number(document.getElementById('inp-gender').value) || 0.68;
+    saveState();
+    fetchCloudBoard();
+  }
+
+  async function resetToday() {
+    state.todayGrams = 0;
+    state.todayPoints = 0;
+    state.todayDrinks = 0;
+    state.lastDrink = '';
+    state.lastPhoto = '';
+    saveState();
+    await syncToSupabase();
+    showView('home');
+  }
+
+  // Alglaadimine
+  document.getElementById('inp-name').value = state.name;
+  document.getElementById('inp-village').value = state.village;
+  document.getElementById('inp-weight').value = state.weight;
+  document.getElementById('inp-gender').value = state.gender;
+  document.getElementById('inp-sb-url').value = state.sbUrl || '';
+  document.getElementById('inp-sb-key').value = state.sbKey || '';
+  document.getElementById('king-daily-drink').value = state.dailyDrink || 'olu';
+  document.getElementById('king-theme').value = state.theme || 'default';
+
+  applyTheme();
+  updateHeader();
+  initSupabase();
+</script>
+</body>
+</html>
